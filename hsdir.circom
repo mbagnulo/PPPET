@@ -38,6 +38,7 @@ template HSDir(depth){
 
     // 1. Check input correctness
     // path_indexes = 0 or 1 is checked inside tree logic
+    // kp_hs_id === kp_base_85 is checked in GenerateBlindedKey() (step 5)
     component range_check[6];
 
     for(var i = 0; i < 4; i++){
@@ -61,38 +62,41 @@ template HSDir(depth){
 
     // 2. Divide keys into two 128 bits limbs.
     // Needed for comparisons, leaf calculation, etc.
-    component k2n[3];
+
+    // Get only y coordinate (for leaves)
+    component k2n_y[3];
     for (var i = 0; i < 3; i++){
-        k2n[i] = KeyToNum();
+        k2n_y[i] = KeyToNum();
+        k2n_y[i].remove_x <== 1;
     }
 
-    k2n[0].in <== kp_hs_id;
-    signal kp_hs_id_halves[2] <== k2n[0].out;
+    k2n_y[0].in <== kp_hs_id;
+    signal kp_hs_id_halves_y[2] <== k2n_y[0].out;
 
-    k2n[1].in <== low_key;
-    signal low_key_halves[2] <== k2n[1].out;
+    k2n_y[1].in <== low_key;
+    signal low_key_halves_y[2] <== k2n_y[1].out;
 
-    k2n[2].in <== high_key;
-    signal high_key_halves[2] <== k2n[2].out;
+    k2n_y[2].in <== high_key;
+    signal high_key_halves_y[2] <== k2n_y[2].out;
 
     // 3. If blocklist, verify that low_key < kp_hs_id < high_key
     component lt[2];
     lt[0] = LessThan256();
-    lt[0].a <== low_key_halves;
-    lt[0].b <== kp_hs_id_halves;
+    lt[0].a <== low_key_halves_y;
+    lt[0].b <== kp_hs_id_halves_y;
 
     lt[1] = LessThan256();
-    lt[1].a <== kp_hs_id_halves;
-    lt[1].b <== high_key_halves;
+    lt[1].a <== kp_hs_id_halves_y;
+    lt[1].b <== high_key_halves_y;
 
     0 === is_blocklist * (1 - lt[0].out);
     0 === is_blocklist * (1 - lt[1].out);
 
     // 4. Check allowlist / blocklist
     component leaf = CalculateLeaf();
-    leaf.kp_hs_id <== kp_hs_id_halves;
-    leaf.low_key <== low_key_halves;
-    leaf.high_key <== high_key_halves;
+    leaf.kp_hs_id <== kp_hs_id_halves_y;
+    leaf.low_key <== low_key_halves_y;
+    leaf.high_key <== high_key_halves_y;
     leaf.is_blocklist <== is_blocklist;
 
     component mt = CheckMerkleTree(depth);
@@ -102,7 +106,6 @@ template HSDir(depth){
     mt.path_indexes <== path_indexes;
 
     // 5. Compute blinded key and compare with public input
-    // kp_hs_id === kp_base_85 is checked here
     component gen_bkey = GenerateBlindedKey();
     gen_bkey.kp_hs_id <== kp_hs_id;
     gen_bkey.kp_base_85 <== kp_base_85;

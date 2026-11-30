@@ -59,12 +59,15 @@ template ForceEqualArrays(size){
     }
 }
 
-// Transforms 32 bytes key into 2 integers that can be hashed with Poseidon
-// Used for computing POLICY_COOKIE and RENDEZVOUS_COOKIE
-// Since we are working in BN128, we can't directly hash with Poseidon a 32 byte number (e.g., kp_hs_id) 
+// Transforms 32 bytes Ed25519 keys in 2 integers
+// remove_x clears the sign bit of the compressed Ed25519 key
 template KeyToNum(){
     signal input in[32];
-    signal output out[2]; // out[0] = lo, out[1] = hi
+    signal input remove_x;   // 1 = clear the sign bit, 0 = keep it
+    signal output out[2];    // out[0] = lo, out[1] = hi
+
+    // Remove_x must be boolean
+    remove_x * (remove_x - 1) === 0;
 
     component up = UnpackBytes(32);
     up.bytes <== in;
@@ -75,8 +78,14 @@ template KeyToNum(){
 
     for(var i = 0; i < 128; i++){
         b2n[0].in[i] <== up.bits[i];
-        b2n[1].in[i] <== up.bits[i+128];
     }
+
+    for(var i = 0; i < 127; i++){
+        b2n[1].in[i] <== up.bits[i + 128];
+    }
+
+    // Remove sign if remove_x = 1
+    b2n[1].in[127] <== up.bits[255] * (1 - remove_x);
 
     out[0] <== b2n[0].out;
     out[1] <== b2n[1].out;
