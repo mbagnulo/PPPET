@@ -59,6 +59,33 @@ template ForceEqualArrays(size){
     }
 }
 
+// Splits a BN254 field element into [lo, hi] 128-bit limbs (same order as LessThan256).
+// Canonical: the decomposition is unique, so a prover cannot use in + p.
+// Guarantees lo < 2^128 and hi < 2^126, so the LessThan256 precondition holds.
+template Split128() {
+    signal input in;
+    signal output out[2];   // out[0] = lo, out[1] = hi
+
+    component n2b = Num2Bits_strict();   // 254 bits + alias check (< p)
+    n2b.in <== in;
+
+    var lo = 0;
+    var hi = 0;
+    var e = 1;
+    for (var i = 0; i < 128; i++) {
+        lo += n2b.out[i] * e;
+        e = e + e;
+    }
+    e = 1;
+    for (var i = 0; i < 126; i++) {      // bits 128..253
+        hi += n2b.out[128 + i] * e;
+        e = e + e;
+    }
+
+    out[0] <== lo;
+    out[1] <== hi;
+}
+
 // Transforms 32 bytes Ed25519 keys in 2 integers
 // remove_x clears the sign bit of the compressed Ed25519 key
 template KeyToNum(){
@@ -91,7 +118,8 @@ template KeyToNum(){
     out[1] <== b2n[1].out;
 }
 
-// a < b for 256-bit numbers given as [lo, hi] limbs (same order as KeyToNum).
+// a < b for 256-bit numbers given as [lo, hi] limbs (same order as KeyToNum and Split128).
+// This is necessary since circomlib's LessThan() can only be used for 252-bit or less inputs.
 // Returns 1 if a < b
 // Requires every limb to be < 2^128, range-checked by the caller.
 template LessThan256() {

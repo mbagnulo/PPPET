@@ -41,6 +41,33 @@ template CalculateLeaf(){
     out <== mux.out;
 }
 
+// Same as CalculateLeaf, except there's need to divide keys beforehand since they are now BN254 field elements.
+template CalculateLeafZKF(){
+    signal input kp_hs_id;
+    signal input low_key;
+    signal input high_key;
+    signal input is_blocklist;
+
+    signal output out;
+
+    // Calculate leaf for allow_list, i.e. H(kp_hs_id)
+    component pAllow = Poseidon(1);
+    pAllow.inputs[0] <== kp_hs_id;
+
+    // Calculate leaf for blocklist, i.e. H(low_key, high_key)
+    component pBlock = Poseidon(2);
+    pBlock.inputs[0] <== low_key;
+    pBlock.inputs[1] <== high_key;
+
+    // Choose leaf
+    component mux = Mux1();
+    mux.c[0] <== pAllow.out;
+    mux.c[1] <== pBlock.out;
+    mux.s <== is_blocklist;
+
+    out <== mux.out;
+}
+
 template CheckMerkleTree(depth){
     signal input root;
     signal input leaf;
