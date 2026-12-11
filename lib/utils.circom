@@ -2,6 +2,8 @@ pragma circom 2.0.0;
 
 include "circomlib/comparators.circom";
 include "circomlib/bitify.circom";
+include "./utils_bytes.circom";
+
 
 // Checks if all elements in an array of bytes are in the range 0 - 255
 // Done by checking if each element can be represented in 8 bits via n2b
